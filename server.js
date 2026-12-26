@@ -456,10 +456,38 @@ async function sendBrevo(to,subject,text,html){
   return true;
 }
 function hasMailProvider(){ return !!((process.env.MAILJET_API_KEY&&(process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET))||process.env.BREVO_API_KEY||process.env.SMTP_HOST); }
-function sendMailTo(to,subject,text,html){
-  if(process.env.MAILJET_API_KEY&&(process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET))return(async()=>{const mjFrom=process.env.MAILJET_SENDER||'schoolingedu057@gmail.com';const mjSecret=process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET;const mjAuth=Buffer.from(process.env.MAILJET_API_KEY+':'+mjSecret).toString('base64');const mjRes=await fetch('https://api.mailjet.com/v3.1/send',{method:'POST',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json',Authorization:'Basic '+mjAuth},body:JSON.stringify({Messages:[{From:{Email:mjFrom,Name:'Schooling'},To:[{Email:to}],Subject:subject,TextPart:text||'',HTMLPart:html||text||''}]})});if(!mjRes.ok)throw new Error('Mailjet '+mjRes.status+': '+(await mjRes.text()).slice(0,300));return true;})(); if(process.env.BREVO_API_KEY) return sendBrevo(to,subject,text,html);
-  if(!process.env.SMTP_HOST) return Promise.resolve(false);
-  return sendSmtpTo(to,subject,text,html).then(()=>true);
+async function sendMailjet(to,subject,text,html){
+  const mjFrom=process.env.MAILJET_SENDER||'schoolingedu057@gmail.com';
+  const mjSecret=process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET;
+  const mjAuth=Buffer.from(process.env.MAILJET_API_KEY+':'+mjSecret).toString('base64');
+  const mjRes=await fetch('https://api.mailjet.com/v3.1/send',{method:'POST',signal:AbortSignal.timeout(10000),
+    headers:{'Content-Type':'application/json',Authorization:'Basic '+mjAuth},
+    body:JSON.stringify({Messages:[{From:{Email:mjFrom,Name:'Schooling'},ReplyTo:{Email:mjFrom,Name:'Schooling'},
+      To:[{Email:to}],Subject:subject,TextPart:text||'',HTMLPart:html||text||''}]})});
+  const raw=await mjRes.text();
+  if(!mjRes.ok) throw new Error('Mailjet '+mjRes.status+': '+raw.slice(0,300));
+  // Mailjet can answer HTTP 200 with per-message Status:"error" (e.g. sender
+  // not validated / account restricted). That is NOT acceptance - treat as failure.
+  let data=null; try{ data=JSON.parse(raw); }catch(e){}
+  const msg=data&&data.Messages&&data.Messages[0];
+  if(!msg||String(msg.Status||'').toLowerCase()!=='success')
+    throw new Error('Mailjet not accepted: '+raw.slice(0,300));
+  console.log('mail accepted by Mailjet for',to,'messageId',(msg.To&&msg.To[0]&&msg.To[0].MessageID)||'');
+  return true;
+}
+async function sendMailTo(to,subject,text,html){
+  const errors=[];
+  if(process.env.MAILJET_API_KEY&&(process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET)){
+    try{ return await sendMailjet(to,subject,text,html); }
+    catch(e){ errors.push(e.message); console.log('Mailjet failed, trying fallback:',e.message); } }
+  if(process.env.BREVO_API_KEY){
+    try{ return await sendBrevo(to,subject,text,html); }
+    catch(e){ errors.push(e.message); console.log('Brevo failed, trying fallback:',e.message); } }
+  if(process.env.SMTP_HOST){
+    try{ await sendSmtpTo(to,subject,text,html); return true; }
+    catch(e){ errors.push(e.message); } }
+  if(errors.length) throw new Error(errors.join(' | '));
+  return false;
 }
 function sendSmtp(subject, text){ return sendSmtpTo(ADMIN_EMAIL,subject,text); }
 function sendSmtpTo(toAddr, subject, text, html){
@@ -688,7 +716,7 @@ function issueVerifyCode(u){
   u.verifySentAt=Date.now(); u.verifyResends=(u.verifyResends||0);
   const hasProvider=hasMailProvider();
   const relay=why=>{logActivity('verify',u.email,'Verification code for '+u.email+': '+code+' ('+why+' - relay this code to the student; expires in 10 minutes)');save();};
-  if(hasProvider) sendMailTo(u.email,'Schooling verification code: '+code,'আসসালামু আলাইকুম '+((u.profile||{}).name||'')+', তোমার Schooling verification code: '+code+' (10 minutes). Welcome to Schooling! Enter this code in the app to activate your account.',verifyMailHtml((u.profile||{}).name,code))
+  if(hasProvider) sendMailTo(u.email,'Your Schooling verification code','আসসালামু আলাইকুম '+((u.profile||{}).name||'')+', তোমার Schooling verification code: '+code+' (10 minutes). Welcome to Schooling! Enter this code in the app to activate your account.',verifyMailHtml((u.profile||{}).name,code))
     .then(ok=>{if(!ok)relay('mail provider not configured');})
     .catch(e=>{console.log('verify mail failed',e.message);relay('mail failed: '+e.message);});
   else relay('mail provider not configured');
@@ -702,7 +730,7 @@ function issueResetCode(u){
   const hasProvider=hasMailProvider();
   const relay=why=>{logActivity('reset',u.email,'Password reset code for '+u.email+': '+code+' ('+why+' - relay this code to the student; expires in 10 minutes)');save();};
   const html=schoolingMailHtml('Reset Your Password',`<p style="font-size:16px;color:#333;line-height:1.7">তোমার Schooling password reset code:</p><div style="margin:24px auto;padding:18px 10px;max-width:340px;background:#12284b;border-radius:16px"><div style="font-size:42px;font-weight:800;letter-spacing:10px;color:#ffc857">${code}</div></div><p style="color:#b00020;font-weight:700">Code expires in 10 minutes. Do not share it.</p>`);
-  if(hasProvider) sendMailTo(u.email,'Schooling password reset code: '+code,'Your Schooling password reset code: '+code+' (10 minutes). Enter it in the app to set a new password.',html)
+  if(hasProvider) sendMailTo(u.email,'Your Schooling password reset code','Your Schooling password reset code: '+code+' (10 minutes). Enter it in the app to set a new password.',html)
     .then(ok=>{if(!ok)relay('mail provider not configured');})
     .catch(e=>{console.log('reset mail failed',e.message);relay('mail failed: '+e.message);});
   else relay('mail provider not configured');
