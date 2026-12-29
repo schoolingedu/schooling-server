@@ -388,7 +388,7 @@ function schoolingMailHtml(title,bodyHtml){
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:28px 12px"><tr><td align="center">
   <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 6px 24px rgba(18,40,75,.16)">
     <tr><td style="background:linear-gradient(145deg,#12284b,#1d3a66);padding:30px 24px;text-align:center">
-      <img src="https://schooling-lw92.onrender.com/icon-180.png" width="72" height="72" alt="Schooling" style="border-radius:16px">
+      
       <div style="font-family:'Segoe Script','Comic Sans MS',cursive;font-size:44px;font-weight:700;color:#ffffff;line-height:1.15">School<span style="color:#ffc857">ing</span></div>
       <div style="font-size:10px;font-weight:700;letter-spacing:3px;color:#c8d6e5;margin-top:6px">LEARN &bull; GROW &bull; SUCCEED</div>
     </td></tr>
