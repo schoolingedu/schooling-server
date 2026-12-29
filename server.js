@@ -556,7 +556,7 @@ function sendSmtpTo(toAddr, subject, text, html){
 
 // ---- http helpers ----
 const ALLOWED_ORIGINS=new Set(['https://appassets.androidplatform.net',
-  'https://schooling-lw92.onrender.com','https://waliurrahm194984.github.io','http://localhost:3000','http://127.0.0.1:3000']);
+  'https://schooling-lw92.onrender.com','https://schoolingedu.github.io','http://localhost:3000','http://127.0.0.1:3000']);
 function secHeaders(req){
   const h={'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
     'Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(),microphone=(self),geolocation=()',
