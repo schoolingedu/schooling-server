@@ -469,7 +469,7 @@ async function sendMailerSend(to,subject,text,html){
   if(!r.ok) throw new Error('mailersend '+r.status+' '+(await r.text()).slice(0,200));
   console.log('mail accepted by MailerSend for',to); return true;
 }
-function hasMailProvider(){ return !!((process.env.MAILJET_API_KEY&&(process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET))||process.env.BREVO_API_KEY||process.env.RESEND_API_KEY||process.env.MAILERSEND_API_KEY||process.env.SMTP_HOST); }
+function hasMailProvider(){ return !!((process.env.MAILJET_API_KEY&&(process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET))||process.env.BREVO_API_KEY||process.env.RESEND_API_KEY||process.env.MAILERSEND_API_KEY||process.env.SMTP_HOST||process.env.APPS_SCRIPT_URL); }
 async function sendMailjet(to,subject,text,html){
   const mjFrom=process.env.MAILJET_SENDER||'schoolingedu057@gmail.com';
   const mjSecret=process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET;
@@ -489,8 +489,16 @@ async function sendMailjet(to,subject,text,html){
   console.log('mail accepted by Mailjet for',to,'messageId',(msg.To&&msg.To[0]&&msg.To[0].MessageID)||'');
   return true;
 }
+async function sendAppsScript(to,subject,text,html){
+  const r=await fetch(process.env.APPS_SCRIPT_URL,{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},body:JSON.stringify({secret:process.env.APPS_SCRIPT_SECRET||'',to,subject,text,html:html||''})});
+  const raw=await r.text(); if(!r.ok||!raw.includes('"ok":true')) throw new Error('appsscript '+r.status+' '+raw.slice(0,200));
+  console.log('mail accepted by AppsScript for',to); return true;
+}
 async function sendMailTo(to,subject,text,html){
   const errors=[];
+  if(process.env.APPS_SCRIPT_URL){
+    try{ return await sendAppsScript(to,subject,text,html); }
+    catch(e){ errors.push(e.message); console.log('AppsScript failed:',e.message); } }
   if(process.env.MAILJET_API_KEY&&(process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET)){
     try{ return await sendMailjet(to,subject,text,html); }
     catch(e){ errors.push(e.message); console.log('Mailjet failed, trying fallback:',e.message); } }
