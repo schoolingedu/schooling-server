@@ -455,7 +455,21 @@ async function sendBrevo(to,subject,text,html){
   if(!r.ok) throw new Error('brevo '+r.status+' '+(await r.text()).slice(0,200));
   return true;
 }
-function hasMailProvider(){ return !!((process.env.MAILJET_API_KEY&&(process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET))||process.env.BREVO_API_KEY||process.env.SMTP_HOST); }
+async function sendResend(to,subject,text,html){
+  const r=await fetch('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(10000),
+    headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({from:process.env.RESEND_FROM||'Schooling <onboarding@resend.dev>',to:[to],subject,text,html:html||undefined,reply_to:'schoolingedu057@gmail.com'})});
+  if(!r.ok) throw new Error('resend '+r.status+' '+(await r.text()).slice(0,200));
+  console.log('mail accepted by Resend for',to); return true;
+}
+async function sendMailerSend(to,subject,text,html){
+  const r=await fetch('https://api.mailersend.com/v1/email',{method:'POST',signal:AbortSignal.timeout(10000),
+    headers:{Authorization:'Bearer '+process.env.MAILERSEND_API_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({from:{email:process.env.MAILERSEND_FROM||'schoolingedu057@gmail.com',name:'Schooling'},to:[{email:to}],subject,text,html:html||undefined})});
+  if(!r.ok) throw new Error('mailersend '+r.status+' '+(await r.text()).slice(0,200));
+  console.log('mail accepted by MailerSend for',to); return true;
+}
+function hasMailProvider(){ return !!((process.env.MAILJET_API_KEY&&(process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET))||process.env.BREVO_API_KEY||process.env.RESEND_API_KEY||process.env.MAILERSEND_API_KEY||process.env.SMTP_HOST); }
 async function sendMailjet(to,subject,text,html){
   const mjFrom=process.env.MAILJET_SENDER||'schoolingedu057@gmail.com';
   const mjSecret=process.env.MAILJET_SECRET_KEY||process.env.MAILJET_SECRET;
@@ -483,6 +497,12 @@ async function sendMailTo(to,subject,text,html){
   if(process.env.BREVO_API_KEY){
     try{ return await sendBrevo(to,subject,text,html); }
     catch(e){ errors.push(e.message); console.log('Brevo failed, trying fallback:',e.message); } }
+  if(process.env.RESEND_API_KEY){
+    try{ return await sendResend(to,subject,text,html); }
+    catch(e){ errors.push(e.message); console.log('Resend failed, trying fallback:',e.message); } }
+  if(process.env.MAILERSEND_API_KEY){
+    try{ return await sendMailerSend(to,subject,text,html); }
+    catch(e){ errors.push(e.message); console.log('MailerSend failed, trying fallback:',e.message); } }
   if(process.env.SMTP_HOST){
     try{ await sendSmtpTo(to,subject,text,html); return true; }
     catch(e){ errors.push(e.message); } }
