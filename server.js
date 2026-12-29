@@ -916,7 +916,7 @@ const server = http.createServer(async (req,res)=>{
       return res.end('<h2>Schooling app download is being prepared.</h2><p>Please email <a href="mailto:schoolingedu057@gmail.com">schoolingedu057@gmail.com</a> to get the app.</p>'); }
     if (p==='/api/public-courses' && req.method==='GET') {
       // Public website course list: admin adds/edits a course -> website updates automatically. No payment numbers here.
-      return send(res,200,{courses:activeCourses().map(c=>{const o=pubCourse(c,null);delete o.bkash;delete o.nagad;delete o.enrollment;return o;}),social:{facebookUrl:db.settings.facebookUrl||'',youtubeUrl:db.settings.youtubeUrl||'',instagramUrl:db.settings.instagramUrl||''},contactEmail:db.settings.contactEmail||'schoolingedu057@gmail.com',whatsappNumber:db.settings.whatsappNumber||'',website:websiteSettings(),teachers:publicTeachers()}); }
+      return send(res,200,{courses:activeCourses().map(c=>{const o=pubCourse(c,null);delete o.bkash;delete o.nagad;delete o.enrollment;return o;}),social:{facebookUrl:db.settings.facebookUrl||'https://www.facebook.com/profile.php?id=61598227941963',youtubeUrl:db.settings.youtubeUrl||'https://www.youtube.com/@schoolingedubd',instagramUrl:db.settings.instagramUrl||''},contactEmail:db.settings.contactEmail||'schoolingedu057@gmail.com',whatsappNumber:db.settings.whatsappNumber||'',website:websiteSettings(),teachers:publicTeachers()}); }
     if (p==='/api/website-view' && req.method==='POST') {
       const origin=String(req.headers.origin||'');
       if(origin&&!ALLOWED_ORIGINS.has(origin)) return send(res,403,{error:'Origin not allowed.'});
